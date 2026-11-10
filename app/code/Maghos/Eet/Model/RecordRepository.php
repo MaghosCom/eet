@@ -31,6 +31,7 @@ use Maghos\Eet\Api\RecordRepositoryInterface;
 use Maghos\Eet\Model\ResourceModel\Record as RecordResource;
 use Maghos\Eet\Model\ResourceModel\Record\CollectionFactory;
 
+/** @SuppressWarnings(PHPMD.CouplingBetweenObjects) */
 class RecordRepository implements RecordRepositoryInterface
 {
     /** @var RecordFactory */

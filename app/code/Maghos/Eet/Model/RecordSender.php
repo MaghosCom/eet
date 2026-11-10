@@ -285,7 +285,7 @@ class RecordSender implements RecordSenderInterface
             return $baseAmount;
         }
 
-        $currency = $this->currencyFactory->create()->load($order->getBaseCurrencyCode());
+        $currency = $this->currencyFactory->create(['data' => ['currency_code' => $order->getBaseCurrencyCode()]]);
         return (float)$currency->convert($baseAmount, self::CURRENCY_CZK);
     }
 }
