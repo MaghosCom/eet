@@ -21,6 +21,7 @@
             <eet>
                 <enabled>0</enabled>
                 <testEnv>1</testEnv>
+                <sendImmediately>0</sendImmediately>
             </eet>
         </eet>
     </default>

@@ -52,7 +52,7 @@ class CreditMemoSaveAfter implements ObserverInterface
     }
 
     /**
-     * Send the refund EET receipt for a credit memo of an order whose sale was registered.
+     * Send or queue the refund EET receipt for a credit memo of an order whose sale was registered.
      *
      * @param Observer $observer
      * @return void
@@ -63,7 +63,8 @@ class CreditMemoSaveAfter implements ObserverInterface
         /** @var \Magento\Sales\Model\Order\Creditmemo $creditmemo */
         $creditmemo = $observer->getEvent()->getCreditmemo();
         $order = $creditmemo->getOrder();
-        if (!$this->eetHelper->isEnabled($order->getStoreId())) {
+        $storeId = $order->getStoreId();
+        if (!$this->eetHelper->isEnabled($storeId)) {
             return;
         }
 
@@ -75,7 +76,9 @@ class CreditMemoSaveAfter implements ObserverInterface
                 true
             )
         ) {
-            $this->recordSender->sendCreditmemo($creditmemo);
+            $this->eetHelper->isSendImmediately($storeId)
+                ? $this->recordSender->sendCreditmemo($creditmemo)
+                : $this->recordSender->queueCreditmemo($creditmemo);
         }
     }
 }

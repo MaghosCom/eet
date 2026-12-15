@@ -34,6 +34,15 @@ interface RecordSenderInterface
     public function sendInvoice(InvoiceInterface $invoice): bool;
 
     /**
+     * Create the sale record for the invoice and queue it for sending by cron.
+     *
+     * @param InvoiceInterface $invoice
+     * @return void
+     * @throws \Magento\Framework\Exception\CouldNotSaveException
+     */
+    public function queueInvoice(InvoiceInterface $invoice): void;
+
+    /**
      * Create the refund record for the credit memo and send it to EET.
      *
      * @param CreditmemoInterface $creditmemo
@@ -41,6 +50,15 @@ interface RecordSenderInterface
      * @throws \Magento\Framework\Exception\CouldNotSaveException
      */
     public function sendCreditmemo(CreditmemoInterface $creditmemo): bool;
+
+    /**
+     * Create the refund record for the credit memo and queue it for sending by cron.
+     *
+     * @param CreditmemoInterface $creditmemo
+     * @return void
+     * @throws \Magento\Framework\Exception\CouldNotSaveException
+     */
+    public function queueCreditmemo(CreditmemoInterface $creditmemo): void;
 
     /**
      * Send an existing record again with unchanged sale data.

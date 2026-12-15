@@ -30,3 +30,7 @@
 - one refund receipt per credit memo with the credit memo total
 - one sale receipt per invoice with the invoice total and number
 - EET receipt shown with each invoice and credit memo in the customer account and its print pages (Luma and Hyva)
+
+4.1.0
+- option to send invoice and credit memo receipts immediately or queue them for cron (default)
+- failed receipts are queued and retried two more times in 10 minute intervals

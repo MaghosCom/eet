@@ -18,63 +18,69 @@ declare(strict_types=1);
 
 namespace Maghos\Eet\Controller\Adminhtml\Creditmemo;
 
+use Magento\Backend\App\Action;
 use Magento\Backend\App\Action\Context;
 use Magento\Framework\App\Action\HttpPostActionInterface;
+use Magento\Framework\Controller\Result\Redirect;
 use Magento\Framework\Controller\ResultFactory;
-use Magento\Framework\Model\ResourceModel\Db\Collection\AbstractCollection;
-use Magento\Sales\Controller\Adminhtml\Order\AbstractMassAction;
 use Magento\Sales\Model\ResourceModel\Order\Creditmemo\CollectionFactory;
 use Magento\Ui\Component\MassAction\Filter;
 use Maghos\Eet\Api\Data\RecordInterface;
-use Maghos\Eet\Model\MassResender;
+use Maghos\Eet\Model\ResourceModel\Record as RecordResource;
 
-class MassResend extends AbstractMassAction implements HttpPostActionInterface
+class MassResend extends Action implements HttpPostActionInterface
 {
     public const ADMIN_RESOURCE = 'Maghos_Eet::resend';
 
-    /** @var MassResender */
-    private MassResender $massResender;
+    /** @var Filter */
+    private Filter $filter;
+
+    /** @var CollectionFactory */
+    private CollectionFactory $collectionFactory;
+
+    /** @var RecordResource */
+    private RecordResource $recordResource;
 
     /**
      * @param Context $context
      * @param Filter $filter
      * @param CollectionFactory $collectionFactory
-     * @param MassResender $massResender
+     * @param RecordResource $recordResource
      */
     public function __construct(
         Context $context,
         Filter $filter,
         CollectionFactory $collectionFactory,
-        MassResender $massResender
+        RecordResource $recordResource
     ) {
-        parent::__construct($context, $filter);
+        parent::__construct($context);
+        $this->filter = $filter;
         $this->collectionFactory = $collectionFactory;
-        $this->massResender = $massResender;
-        $this->redirectUrl = 'sales/creditmemo/';
+        $this->recordResource = $recordResource;
     }
 
     /**
-     * Resend EET records of the selected credit memos and report the result.
+     * Queue unsent EET records of the selected credit memos for sending by cron.
      *
-     * @param AbstractCollection $collection
-     * @return \Magento\Framework\Controller\Result\Redirect
+     * @return Redirect
      */
-    protected function massAction(AbstractCollection $collection)
+    public function execute(): Redirect
     {
-        $result = $this->massResender->resend(RecordInterface::CREDITMEMO_ID, $collection->getAllIds());
-
-        if ($result['sent']) {
-            $this->messageManager->addSuccessMessage(__('%1 EET record(s) were sent.', $result['sent']));
-        }
-        if ($result['failed']) {
-            $this->messageManager->addErrorMessage(
-                __('%1 EET record(s) could not be sent.', $result['failed'])
-            );
-        }
-        if (!$result['sent'] && !$result['failed']) {
-            $this->messageManager->addNoticeMessage(__('The selected items have no unsent EET records.'));
+        try {
+            $ids = $this->filter->getCollection($this->collectionFactory->create())->getAllIds();
+            $queued = $this->recordResource->queueUnsent(RecordInterface::CREDITMEMO_ID, $ids);
+            if ($queued) {
+                $this->messageManager->addSuccessMessage(__('%1 EET record(s) were queued for sending.', $queued));
+            } else {
+                $this->messageManager->addNoticeMessage(__('The selected items have no unsent EET records.'));
+            }
+        } catch (\Exception $e) {
+            $this->messageManager->addErrorMessage($e->getMessage());
         }
 
-        return $this->resultFactory->create(ResultFactory::TYPE_REDIRECT)->setPath($this->redirectUrl);
+        /** @var Redirect $redirect */
+        $redirect = $this->resultFactory->create(ResultFactory::TYPE_REDIRECT);
+
+        return $redirect->setPath('sales/creditmemo/');
     }
 }
