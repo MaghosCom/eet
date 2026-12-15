@@ -60,6 +60,11 @@
                     <source_model>Maghos\Eet\Model\Source\Payment</source_model>
                     <validate>required-entry</validate>
                 </field>
+                <field id="sendImmediately" translate="label comment" type="select" sortOrder="45" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Send Receipt Immediately</label>
+                    <comment>Send the receipt right after the invoice or credit memo is created. Otherwise it is queued and sent by cron within a minute.</comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
                 <field id="testConfig" translate="label comment" type="button" sortOrder="400" showInDefault="1" showInWebsite="1" showInStore="1">
                     <frontend_model>Maghos\Eet\Block\System\Config\Form\Field\TestConfig</frontend_model>
                     <label>Test EET Config</label>

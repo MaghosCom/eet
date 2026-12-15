@@ -18,13 +18,13 @@ declare(strict_types=1);
 
 namespace Maghos\Eet\Cron;
 
-use Magento\Framework\Api\SearchCriteriaBuilder;
 use Maghos\Eet\Api\Data\RecordInterface;
 use Maghos\Eet\Api\RecordRepositoryInterface;
 use Maghos\Eet\Api\RecordSenderInterface;
+use Maghos\Eet\Model\ResourceModel\Record as RecordResource;
 use Psr\Log\LoggerInterface;
 
-class ResendFailedRecords
+class SendQueue
 {
     /** @var LoggerInterface */
     private LoggerInterface $logger;
@@ -35,55 +35,60 @@ class ResendFailedRecords
     /** @var RecordSenderInterface */
     private RecordSenderInterface $recordSender;
 
-    /** @var SearchCriteriaBuilder */
-    private SearchCriteriaBuilder $searchCriteriaBuilder;
+    /** @var RecordResource */
+    private RecordResource $recordResource;
 
     /**
      * @param LoggerInterface $logger
      * @param RecordRepositoryInterface $recordRepository
      * @param RecordSenderInterface $recordSender
-     * @param SearchCriteriaBuilder $searchCriteriaBuilder
+     * @param RecordResource $recordResource
      */
     public function __construct(
         LoggerInterface $logger,
         RecordRepositoryInterface $recordRepository,
         RecordSenderInterface $recordSender,
-        SearchCriteriaBuilder $searchCriteriaBuilder
+        RecordResource $recordResource
     ) {
         $this->logger = $logger;
         $this->recordRepository = $recordRepository;
         $this->recordSender = $recordSender;
-        $this->searchCriteriaBuilder = $searchCriteriaBuilder;
+        $this->recordResource = $recordResource;
     }
 
     /**
-     * Resend failed EET records; they exist only where EET was enabled, and must be sent even if disabled since.
+     * Send queued EET records due now; they are sent even if EET was disabled since.
      *
      * @return void
+     * @throws \Magento\Framework\Exception\LocalizedException
      */
     public function execute(): void
     {
-        $searchCriteria = $this->searchCriteriaBuilder
-            ->addFilter(RecordInterface::STATUS, RecordInterface::STATUS_ERROR)
-            ->addFilter(RecordInterface::ORDER_ID, true, 'notnull')
-            ->create();
-
         $successes = 0;
         $failures = 0;
-        foreach ($this->recordRepository->getList($searchCriteria)->getItems() as $record) {
+        foreach ($this->recordResource->getDue() as $recordId => $attempts) {
+            $status = RecordInterface::STATUS_ERROR;
             try {
-                $sent = $this->recordSender->resendRecord($record);
+                $record = $this->recordRepository->get((int)$recordId);
+                if ($record->getStatus() !== RecordInterface::STATUS_SENT) {
+                    $this->recordSender->resendRecord($record);
+                }
+                $status = $record->getStatus();
             } catch (\Throwable $e) {
-                $this->logger->error('EET: resend of record ' . $record->getId() . ' failed: ' . $e->getMessage());
-                $sent = false;
+                $this->logger->error('EET: sending of queued record ' . $recordId . ' failed: ' . $e->getMessage());
             }
-            $sent ? $successes++ : $failures++;
+
+            if ($status === RecordInterface::STATUS_ERROR) {
+                $this->recordResource->retry((int)$recordId, (int)$attempts + 1);
+                $failures++;
+                continue;
+            }
+            $this->recordResource->dequeue((int)$recordId);
+            $status === RecordInterface::STATUS_SENT ? $successes++ : $failures++;
         }
 
-        $total = $successes + $failures;
-        $this->logger->info(
-            "EET cron ran, $successes/$total receipts successfully revalidated, "
-            . "$failures/$total receipts remain unvalidated."
-        );
+        if ($successes + $failures) {
+            $this->logger->info("EET cron: $successes receipts sent, $failures failed or rejected.");
+        }
     }
 }

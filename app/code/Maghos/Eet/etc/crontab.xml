@@ -17,8 +17,8 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Cron:etc/crontab.xsd">
     <group id="default">
-        <job name="imaghoseet_resend_receipts" instance="Maghos\Eet\Cron\ResendFailedRecords" method="execute">
-            <schedule>30 * * * *</schedule>
+        <job name="imaghoseet_send_queue" instance="Maghos\Eet\Cron\SendQueue" method="execute">
+            <schedule>* * * * *</schedule>
         </job>
     </group>
 </config>

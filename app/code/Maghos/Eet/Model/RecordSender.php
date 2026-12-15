@@ -33,6 +33,7 @@ use Maghos\Eet\Model\Api\Client;
 use Maghos\Eet\Model\Api\Exception\CertificateException;
 use Maghos\Eet\Model\Api\Exception\ConnectionException;
 use Maghos\Eet\Model\Api\Response;
+use Maghos\Eet\Model\ResourceModel\Record as RecordResource;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -64,6 +65,9 @@ class RecordSender implements RecordSenderInterface
     /** @var LoggerInterface */
     private LoggerInterface $logger;
 
+    /** @var RecordResource */
+    private RecordResource $recordResource;
+
     /**
      * @param OrderRepositoryInterface $orderRepository
      * @param EetHelper $eetHelper
@@ -72,6 +76,7 @@ class RecordSender implements RecordSenderInterface
      * @param CertificateFactory $certificateFactory
      * @param CurrencyFactory $currencyFactory
      * @param LoggerInterface $logger
+     * @param RecordResource $recordResource
      */
     public function __construct(
         OrderRepositoryInterface $orderRepository,
@@ -80,7 +85,8 @@ class RecordSender implements RecordSenderInterface
         Client $client,
         CertificateFactory $certificateFactory,
         CurrencyFactory $currencyFactory,
-        LoggerInterface $logger
+        LoggerInterface $logger,
+        RecordResource $recordResource
     ) {
         $this->orderRepository = $orderRepository;
         $this->eetHelper = $eetHelper;
@@ -89,6 +95,7 @@ class RecordSender implements RecordSenderInterface
         $this->certificateFactory = $certificateFactory;
         $this->currencyFactory = $currencyFactory;
         $this->logger = $logger;
+        $this->recordResource = $recordResource;
     }
 
     /**
@@ -102,7 +109,19 @@ class RecordSender implements RecordSenderInterface
         $record = $this->createRecord($order, (string)$invoice->getIncrementId(), $amount)
             ->setInvoiceId((int)$invoice->getEntityId());
 
-        return $this->send($record, $order, true);
+        return $this->sendNew($record, $order);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function queueInvoice(InvoiceInterface $invoice): void
+    {
+        /** @var \Magento\Sales\Model\Order\Invoice $invoice */
+        $order = $invoice->getOrder();
+        $record = $this->createRecord($order, (string)$invoice->getIncrementId(), $this->getAmountCzk($invoice, $order))
+            ->setInvoiceId((int)$invoice->getEntityId());
+        $this->queueNew($record);
     }
 
     /**
@@ -117,7 +136,21 @@ class RecordSender implements RecordSenderInterface
             ->setCreditmemoId((int)$creditmemo->getEntityId())
             ->setIsRefund(true);
 
-        return $this->send($record, $order, true);
+        return $this->sendNew($record, $order);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function queueCreditmemo(CreditmemoInterface $creditmemo): void
+    {
+        /** @var \Magento\Sales\Model\Order\Creditmemo $creditmemo */
+        $order = $creditmemo->getOrder();
+        $amount = -$this->getAmountCzk($creditmemo, $order);
+        $record = $this->createRecord($order, (string)$creditmemo->getIncrementId(), $amount)
+            ->setCreditmemoId((int)$creditmemo->getEntityId())
+            ->setIsRefund(true);
+        $this->queueNew($record);
     }
 
     /**
@@ -125,7 +158,11 @@ class RecordSender implements RecordSenderInterface
      */
     public function resendRecord(RecordInterface $record): bool
     {
-        return $this->send($record, $this->orderRepository->get((int)$record->getOrderId()), false);
+        return $this->send(
+            $record,
+            $this->orderRepository->get((int)$record->getOrderId()),
+            $record->getStatus() === RecordInterface::STATUS_NEW
+        );
     }
 
     /**
@@ -191,6 +228,39 @@ class RecordSender implements RecordSenderInterface
             ->setAmount(round($amount, 2))
             ->setStatus(RecordInterface::STATUS_NEW)
             ->setCreatedAt((new DateTime())->format(self::DATE_FORMAT));
+    }
+
+    /**
+     * Save a new record and queue it for sending by cron.
+     *
+     * @param RecordInterface $record
+     * @return void
+     * @throws \Magento\Framework\Exception\CouldNotSaveException
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    private function queueNew(RecordInterface $record): void
+    {
+        $this->recordRepository->save($record);
+        $this->recordResource->queue((int)$record->getId());
+    }
+
+    /**
+     * Send a new record and queue it for retries when the send fails temporarily.
+     *
+     * @param RecordInterface $record
+     * @param OrderInterface $order
+     * @return bool
+     * @throws \Magento\Framework\Exception\CouldNotSaveException
+     * @throws \Magento\Framework\Exception\LocalizedException
+     */
+    private function sendNew(RecordInterface $record, OrderInterface $order): bool
+    {
+        $sent = $this->send($record, $order, true);
+        if ($record->getStatus() === RecordInterface::STATUS_ERROR) {
+            $this->recordResource->retry((int)$record->getId(), 1);
+        }
+
+        return $sent;
     }
 
     /**
@@ -285,7 +355,7 @@ class RecordSender implements RecordSenderInterface
             return $baseAmount;
         }
 
-        $currency = $this->currencyFactory->create()->load($order->getBaseCurrencyCode());
+        $currency = $this->currencyFactory->create(['data' => ['currency_code' => $order->getBaseCurrencyCode()]]);
         return (float)$currency->convert($baseAmount, self::CURRENCY_CZK);
     }
 }

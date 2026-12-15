@@ -32,7 +32,7 @@ class RecordStatus implements OptionSourceInterface
     {
         return [
             ['value' => RecordInterface::STATUS_SENT, 'label' => __('Sent')],
-            ['value' => RecordInterface::STATUS_ERROR, 'label' => __('Failed, will be resent')],
+            ['value' => RecordInterface::STATUS_ERROR, 'label' => __('Failed')],
             ['value' => RecordInterface::STATUS_REJECTED, 'label' => __('Rejected')],
             ['value' => RecordInterface::STATUS_NEW, 'label' => __('Not sent yet')],
         ];

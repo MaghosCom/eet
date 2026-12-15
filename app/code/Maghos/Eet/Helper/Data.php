@@ -32,6 +32,7 @@ class Data extends AbstractHelper
     public const XML_PATH_CERT_FILE = 'eet/eet/certFile';
     public const XML_PATH_CERT_PASSWORD = 'eet/eet/certPassword';
     public const XML_PATH_PAYMENT_METHODS = 'eet/eet/paymentMethods';
+    public const XML_PATH_SEND_IMMEDIATELY = 'eet/eet/sendImmediately';
 
     /**
      * Get module enabled state.
@@ -131,6 +132,17 @@ class Data extends AbstractHelper
         $methods = (string)$this->getConfig(self::XML_PATH_PAYMENT_METHODS, $scopeCode);
 
         return $methods !== '' ? explode(',', $methods) : [];
+    }
+
+    /**
+     * Check whether receipts are sent right after the invoice or credit memo is created instead of queued.
+     *
+     * @param int|string|null $scopeCode
+     * @return bool
+     */
+    public function isSendImmediately($scopeCode = null): bool
+    {
+        return (bool)$this->getConfig(self::XML_PATH_SEND_IMMEDIATELY, $scopeCode);
     }
 
     /**

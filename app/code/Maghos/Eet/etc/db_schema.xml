@@ -30,6 +30,8 @@
         <column xsi:type="smallint" name="status" unsigned="true" nullable="false" default="0" comment="Status"/>
         <column xsi:type="boolean" name="is_refund" nullable="false" default="false" comment="Refund Flag"/>
         <column xsi:type="datetime" name="created_at" nullable="false" comment="Created At"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="Failed Send Attempts"/>
+        <column xsi:type="datetime" name="scheduled_at" nullable="true" comment="Queued Send At (UTC)"/>
         <constraint xsi:type="primary" referenceId="PRIMARY">
             <column name="id"/>
         </constraint>
@@ -53,6 +55,9 @@
         </index>
         <index referenceId="MAGHOS_EET_RECORD_STATUS" indexType="btree">
             <column name="status"/>
+        </index>
+        <index referenceId="MAGHOS_EET_RECORD_SCHEDULED_AT" indexType="btree">
+            <column name="scheduled_at"/>
         </index>
     </table>
 </schema>

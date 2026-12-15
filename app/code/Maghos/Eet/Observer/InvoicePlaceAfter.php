@@ -52,7 +52,7 @@ class InvoicePlaceAfter implements ObserverInterface
     }
 
     /**
-     * Send the EET receipt of an invoice of an order paid by an EET payment method.
+     * Send or queue the EET receipt of an invoice of an order paid by an EET payment method.
      *
      * @param Observer $observer
      * @return void
@@ -72,9 +72,13 @@ class InvoicePlaceAfter implements ObserverInterface
             return;
         }
 
-        // an existing record is either sent already or will be resent by cron
-        if (!$this->recordRepository->getRecordBy(RecordInterface::INVOICE_ID, (int)$invoice->getEntityId())) {
-            $this->recordSender->sendInvoice($invoice);
+        // an existing record is either sent already or queued
+        if ($this->recordRepository->getRecordBy(RecordInterface::INVOICE_ID, (int)$invoice->getEntityId())) {
+            return;
         }
+
+        $this->eetHelper->isSendImmediately($storeId)
+            ? $this->recordSender->sendInvoice($invoice)
+            : $this->recordSender->queueInvoice($invoice);
     }
 }
